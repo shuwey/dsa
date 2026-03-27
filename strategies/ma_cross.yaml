@@ -1,0 +1,50 @@
+# 均线金叉死叉策略
+# 利用MA5/MA10/MA20短期均线交叉判断买卖点
+name: ma_cross
+display_name: 均线交叉
+description: MA5上穿MA10（金叉）买入，下穿（死叉）卖出
+instructions: |
+  ## 均线交叉战法
+
+  ### 1. 金叉买入条件
+  - MA5从下方上穿MA10（形成金叉）
+  - 金叉当日成交量放大（量比 > 1.2）
+  - 股价站在MA5之上
+  - MA20保持向上或走平
+
+  ### 2. 持仓条件
+  - MA5 > MA10 > MA20 持续多头排列
+  - 乖离率合理（MA5相对MA20 < 10%）
+  - 每次回调不破MA5
+
+  ### 3. 死叉卖出条件
+  - MA5从上方下穿MA10（形成死叉）
+  - 或股价连续3日收盘价低于MA5
+  - 或高位放量长阴（出货信号）
+
+  ### 4. 周期选择
+  - 日线金叉用于波段操作（持有1-4周）
+  - 30分钟金叉用于短线（持有1-3天）
+  - 30分钟死叉优先于日线死叉止损
+
+  ### 5. 注意事项
+  - 均线金叉在低位反复出现（均线粘合）是蓄势信号
+  - 单边下跌后首次金叉需谨慎（反弹可能只有1-2天）
+  - 横盘震荡市中均线的参考意义下降
+
+category: trend
+core_rules: [2, 4]
+required_tools:
+  - get_daily_history
+  - calculate_ma
+aliases:
+  - 金叉
+  - 死叉
+  - 均线金叉
+  - MA金叉
+user_invocable: true
+default_active: false
+default_priority: 30
+market_regimes:
+  - 趋势多头
+  - 震荡偏多

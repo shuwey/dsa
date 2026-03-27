@@ -1,0 +1,49 @@
+# 龙头策略
+# 识别并追踪市场龙头股，龙头股通常具备强势板块、量价齐升、率先启动特征
+name: dragon_head
+display_name: 龙头策略
+description: 识别板块龙头股，优选强势龙头进行趋势跟踪
+instructions: |
+  ## 龙头股识别标准
+
+  ### 1. 板块联动确认
+  - 目标股票所在板块当日涨幅排名前5
+  - 板块内涨停家数 >= 2
+  - 龙头股涨幅在板块内排名前3
+
+  ### 2. 量价结构
+  - 今日成交量 >= 昨日成交量 1.5倍
+  - 股价创近期新高（20日高点）
+  - 分时图呈现攻击型量峰
+
+  ### 3. 均线条件
+  - MA5 > MA10 > MA20（标准多头）
+  - 乖离率 2-5% 最佳，过高不追
+  - 股价站在MA5之上
+
+  ### 4. 买入节奏
+  - 首次涨停板打开后回踩不破均价线
+  - 缩量回踩MA5/MA10支撑
+  - 尾盘竞价不大幅砸盘
+
+  ### 5. 止损纪律
+  - 亏损超过5%坚决止损
+  - 跌破MA20视为趋势破坏
+  - 龙回头失败及时退出
+
+category: trend
+core_rules: [1, 2, 4]
+required_tools:
+  - get_realtime_quote
+  - get_daily_history
+  - get_chip_distribution
+aliases:
+  - 龙头
+  - 龙头发起
+  - 板块龙头
+user_invocable: true
+default_active: true
+default_priority: 10
+market_regimes:
+  - 趋势多头
+  - 震荡偏多
