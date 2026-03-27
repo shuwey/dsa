@@ -4,7 +4,7 @@ from typing import Dict, Any, Optional
 
 
 def search_stock_news(stock_code: str, limit: int = 10) -> Dict[str, Any]:
-    """搜索股票新闻"""
+    """搜索A股股票的最新新闻"""
     from src.search_service import SearchService
     try:
         svc = SearchService()
@@ -18,7 +18,7 @@ def search_comprehensive_intel(
     stock_code: str,
     query: Optional[str] = None
 ) -> Dict[str, Any]:
-    """搜索综合情报"""
+    """搜索A股股票的综合情报"""
     from src.search_service import SearchService
     try:
         svc = SearchService()

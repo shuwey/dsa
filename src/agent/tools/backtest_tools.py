@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """Backtest tools for agent"""
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 
 def get_skill_backtest_summary(skill_id: str) -> Dict[str, Any]:
-    """获取技能回测概览"""
+    """获取技能回测结果摘要"""
     from src.storage import get_db
     try:
         db = get_db()
@@ -15,7 +15,7 @@ def get_skill_backtest_summary(skill_id: str) -> Dict[str, Any]:
 
 
 def get_strategy_backtest_summary(strategy_id: str) -> Dict[str, Any]:
-    """获取策略回测概览"""
+    """获取策略回测结果摘要"""
     from src.storage import get_db
     try:
         db = get_db()
@@ -26,7 +26,7 @@ def get_strategy_backtest_summary(strategy_id: str) -> Dict[str, Any]:
 
 
 def get_stock_backtest_summary(stock_code: str) -> Dict[str, Any]:
-    """获取个股回测数据"""
+    """获取个股回测结果摘要"""
     from src.storage import get_db
     try:
         db = get_db()
