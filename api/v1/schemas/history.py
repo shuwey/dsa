@@ -1,44 +1,57 @@
 # -*- coding: utf-8 -*-
 """
-History Schemas - Stub for DSA compatibility
+History Schemas - DSA API v1
 """
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ReportMeta(BaseModel):
+    query_id: str
     stock_code: str
     stock_name: str
-    report_date: str
-    report_type: str
-
-
-class ReportStrategy(BaseModel):
-    name: str
-    signal: Optional[str] = None
-
-
-class ReportDetails(BaseModel):
-    trend: Optional[str] = None
-    chips: Optional[str] = None
-    operation: Optional[str] = None
+    report_type: str = "detailed"
+    report_language: str = "zh"
+    created_at: Optional[str] = None
+    current_price: Optional[float] = None
+    change_pct: Optional[float] = None
+    model_used: Optional[str] = None
 
 
 class ReportSummary(BaseModel):
-    title: str
-    signal_level: Optional[str] = None
-    score: Optional[float] = None
-    strategies: List[ReportStrategy] = []
+    analysis_summary: Optional[str] = None
+    operation_advice: Optional[str] = None
+    trend_prediction: Optional[str] = None
+    sentiment_score: Optional[float] = None
+    sentiment_label: Optional[str] = None
+
+
+class ReportStrategy(BaseModel):
+    ideal_buy: Optional[str] = None
+    secondary_buy: Optional[str] = None
+    stop_loss: Optional[str] = None
+    take_profit: Optional[str] = None
+
+
+class ReportDetails(BaseModel):
+    news_content: Optional[str] = None
+    raw_result: Optional[Dict[str, Any]] = None
+    context_snapshot: Optional[Any] = None
+    financial_report: Optional[Dict[str, Any]] = None
+    dividend_metrics: Optional[Dict[str, Any]] = None
+    belong_boards: Optional[List[Dict[str, Any]]] = None
+    sector_rankings: Optional[List[Dict[str, Any]]] = None
 
 
 class AnalysisReport(BaseModel):
     meta: ReportMeta
     summary: ReportSummary
+    strategy: Optional[ReportStrategy] = None
     details: Optional[ReportDetails] = None
-    raw_report: Optional[str] = None
 
 
+# Also used by history endpoint
 class HistoryItem(BaseModel):
     id: int
     stock_code: str
