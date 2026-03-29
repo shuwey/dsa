@@ -28,10 +28,10 @@ class ReportSummary(BaseModel):
 
 
 class ReportStrategy(BaseModel):
-    ideal_buy: Optional[str] = None
-    secondary_buy: Optional[str] = None
-    stop_loss: Optional[str] = None
-    take_profit: Optional[str] = None
+    ideal_buy: Optional[Any] = None
+    secondary_buy: Optional[Any] = None
+    stop_loss: Optional[Any] = None
+    take_profit: Optional[Any] = None
 
 
 class ReportDetails(BaseModel):
@@ -64,7 +64,7 @@ class HistoryListResponse(BaseModel):
     items: List[HistoryItem]
     total: int
     page: int
-    page_size: int
+    limit: int = 20
 
 
 class DeleteHistoryRequest(BaseModel):

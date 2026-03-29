@@ -312,7 +312,15 @@ def _handle_async_analysis_batch(
     
     # 批量：返回汇总结果
     batch_response = BatchTaskAcceptedResponse(
-        accepted=accepted,
+        items=[
+            BatchTaskAcceptedItem(
+                task_id=t.task_id,
+                stock_code=t.stock_code,
+                status=t.status.value if hasattr(t.status, 'value') else str(t.status),
+                message=t.message,
+            )
+            for t in accepted
+        ],
         duplicates=duplicates,
         message=f"已提交 {len(accepted)} 个任务，{len(duplicates)} 个重复跳过",
     )

@@ -15,7 +15,9 @@ import logging
 import math
 import time
 from dataclasses import dataclass
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Dict, Any, List, Tuple, Union
+
+import httpx
 
 import litellm
 from json_repair import repair_json
@@ -989,6 +991,98 @@ class GeminiAnalyzer:
         """Check if LiteLLM is properly configured with at least one API key."""
         return self._router is not None or self._litellm_available
 
+    def _try_minimax_direct_fallback(
+        self,
+        call_kwargs: Dict[str, Any],
+        model: str,
+        system_prompt: str,
+        config: Config,
+    ) -> Optional[Tuple[str, str, Dict[str, Any]]]:
+        """
+        Fallback for MiniMax non-standard responses that Litellm can't parse.
+        
+        MiniMax sometimes returns responses with choices=null and status info in
+        base_resp, which causes Litellm's convert_dict_to_response_object to fail
+        with an assertion error. This method makes a direct httpx call and
+        normalizes the response.
+        
+        Returns: Tuple of (response text, model_used, usage) or None if it fails.
+        """
+        try:
+            import os
+            
+            # Determine API key and base URL
+            keys = get_api_keys_for_model(model, config)
+            api_key = keys[0] if keys else os.getenv("OPENAI_API_KEY", "")
+            base_url = os.getenv("OPENAI_BASE_URL", "").rstrip("/")
+            
+            if not api_key or not base_url:
+                return None
+            
+            # Extract just the model name for MiniMax API
+            model_name = model.split("/")[-1] if "/" in model else model
+            
+            # Prepare messages for direct API call
+            messages = [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": call_kwargs["messages"][1]["content"]},
+            ]
+            
+            temperature = call_kwargs.get("temperature", 0.7)
+            max_tokens = call_kwargs.get("max_tokens", 8192)
+            
+            # Direct httpx call to MiniMax-compatible API
+            response = httpx.post(
+                f"{base_url}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model_name,
+                    "messages": messages,
+                    "temperature": temperature,
+                    "max_tokens": max_tokens,
+                },
+                timeout=120.0,
+            )
+            
+            if response.status_code != 200:
+                logger.warning(f"[MiniMax fallback] HTTP {response.status_code}: {response.text[:200]}")
+                return None
+            
+            data = response.json()
+            
+            # Check for MiniMax error format: choices=null with base_resp
+            if data.get("choices") is None:
+                base_resp = data.get("base_resp", {})
+                status_msg = base_resp.get("status_msg", "Unknown error")
+                status_code = base_resp.get("status_code", 0)
+                logger.warning(f"[MiniMax fallback] API error: {status_code} - {status_msg}")
+                return None
+            
+            # Normalize the response
+            choices = data.get("choices", [])
+            if not choices:
+                return None
+            
+            content = choices[0].get("message", {}).get("content", "")
+            if not content:
+                return None
+            
+            usage = data.get("usage", {})
+            normalized_usage = {
+                "prompt_tokens": usage.get("prompt_tokens", 0),
+                "completion_tokens": usage.get("completion_tokens", 0),
+                "total_tokens": usage.get("total_tokens", 0),
+            }
+            
+            return (content, model, normalized_usage)
+            
+        except Exception as ex:
+            logger.warning(f"[MiniMax fallback] exception: {ex}")
+            return None
+
     def _call_litellm(
         self,
         prompt: str,
@@ -1071,6 +1165,19 @@ class GeminiAnalyzer:
                 raise ValueError("LLM returned empty response")
 
             except Exception as e:
+                # MiniMax non-standard response fallback: when Litellm gets a
+                # MiniMax response with choices=null (e.g. "token plan not support"),
+                # InternalServerError is raised. Try direct httpx call as fallback.
+                error_str = str(e)
+                if "Invalid response object" in error_str or "choices" in error_str:
+                    minimax_result = self._try_minimax_direct_fallback(
+                        call_kwargs, model, effective_system_prompt, config
+                    )
+                    if minimax_result is not None:
+                        logger.info(f"[MiniMax fallback] succeeded for {model}")
+                        return minimax_result
+                    logger.warning(f"[MiniMax fallback] also failed for {model}")
+
                 logger.warning(f"[LiteLLM] {model} failed: {e}")
                 last_error = e
                 continue
