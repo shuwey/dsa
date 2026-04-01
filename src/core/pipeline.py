@@ -707,7 +707,60 @@ class StockAnalysisPipeline:
                 message = f"Analyze stock {code} ({stock_name}) and return the full decision dashboard JSON in English."
             else:
                 message = f"请分析股票 {code} ({stock_name})，并生成决策仪表盘报告。"
-            agent_result = executor.run(message, context=initial_context)
+            # 运行 Agent（带重试机制）
+            # 重试条件：max_steps超限、网络错误、LLM超时
+            max_retries = 3
+            retry_delay = 5  # 秒
+            last_error = None
+
+            for attempt in range(1, max_retries + 1):
+                try:
+                    agent_result = executor.run(message, context=initial_context)
+                    
+                    # 检查是否成功
+                    if agent_result is not None and agent_result.success:
+                        break  # 成功，退出重试
+                    
+                    # 分析失败原因，判断是否需要重试
+                    error_msg = ""
+                    if agent_result is not None:
+                        error_msg = agent_result.error or ""
+                    
+                    retryable = (
+                        "max steps" in error_msg.lower()
+                        or "timeout" in error_msg.lower()
+                        or "connection" in error_msg.lower()
+                        or "network" in error_msg.lower()
+                        or "reset" in error_msg.lower()
+                        or "aborted" in error_msg.lower()
+                        or agent_result is None
+                    )
+                    
+                    last_error = error_msg or ("Unknown error, agent_result is None" if agent_result is None else error_msg)
+                    
+                    if retryable and attempt < max_retries:
+                        logger.warning(f"[{code}] Agent 分析失败(尝试 {attempt}/{max_retries}): {error_msg or 'None'}，{retry_delay}秒后重试...")
+                        import time
+                        time.sleep(retry_delay)
+                        # 指数退避
+                        retry_delay = min(retry_delay * 1.5, 30)
+                    elif not retryable:
+                        logger.warning(f"[{code}] Agent 分析失败(不可重试): {error_msg}")
+                        break  # 不可重试的错误，直接退出
+                    else:
+                        logger.error(f"[{code}] Agent 分析失败，已用尽所有重试次数({max_retries})")
+                        
+                except Exception as e:
+                    last_error = str(e)
+                    retryable = any(kw in last_error.lower() for kw in ["timeout", "connection", "network", "reset", "aborted", "http"])
+                    if retryable and attempt < max_retries:
+                        logger.warning(f"[{code}] Agent 运行异常(尝试 {attempt}/{max_retries}): {e}，{retry_delay}秒后重试...")
+                        import time
+                        time.sleep(retry_delay)
+                        retry_delay = min(retry_delay * 1.5, 30)
+                    else:
+                        logger.error(f"[{code}] Agent 运行异常(不可重试或已用尽重试): {e}")
+                        break
 
             # 转换为 AnalysisResult
             result = self._agent_result_to_analysis_result(agent_result, code, stock_name, report_type, query_id)

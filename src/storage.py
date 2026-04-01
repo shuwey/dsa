@@ -1536,6 +1536,78 @@ class DatabaseManager:
             'data_sources': getattr(result, 'data_sources', ''),
             'raw_response': getattr(result, 'raw_response', None),
         })
+
+        # ═══════════════════════════════════════════════
+        # 【优化修复】当 ma_analysis / technical_analysis / volume_analysis 为空时，
+        # 从 dashboard.data_perspective 中提取并回填
+        # ═══════════════════════════════════════════════
+        if not data.get('ma_analysis') and not data.get('technical_analysis') and not data.get('volume_analysis'):
+            dashboard = data.get('dashboard') or {}
+            dp = dashboard.get('data_perspective') or {}
+            ts = dp.get('trend_status') or {}
+            pp = dp.get('price_position') or {}
+            va = dp.get('volume_analysis') or {}
+            chip = dp.get('chip_structure') or {}
+
+            # ma_analysis
+            if not data.get('ma_analysis') and (ts or pp):
+                ma5 = pp.get('ma5')
+                ma10 = pp.get('ma10')
+                ma20 = pp.get('ma20')
+                ma_align = ts.get('ma_alignment', '')
+                bias = pp.get('bias_ma5')
+                bias_status = ts.get('bias_status', '')
+                parts = []
+                if ma5 and ma10 and ma20:
+                    parts.append(f"MA5={ma5:.2f}，MA10={ma10:.2f}，MA20={ma20:.2f}")
+                if ma_align:
+                    parts.append(f"均线排列：{ma_align}")
+                if bias is not None:
+                    parts.append(f"MA5乖离率：{bias:+.2f}%")
+                if bias_status:
+                    parts.append(f"价格位置：{bias_status}")
+                if parts:
+                    data['ma_analysis'] = '；'.join(parts)
+
+            # technical_analysis
+            if not data.get('technical_analysis') and (ts or pp):
+                trend_score = ts.get('trend_score')
+                is_bullish = ts.get('is_bullish')
+                support = pp.get('support_level')
+                resistance = pp.get('resistance_level')
+                ma_info = data.get('ma_analysis', '')
+                parts = []
+                if trend_score not in (None, 'N/A'):
+                    parts.append(f"趋势评分：{trend_score}/100")
+                if is_bullish is not None:
+                    parts.append(f"趋势方向：{'多头' if is_bullish else '空头'}")
+                if support:
+                    parts.append(f"支撑位：{support}")
+                if resistance:
+                    parts.append(f"压力位：{resistance}")
+                if ma_info:
+                    parts.append(f"均线系统：{ma_info}")
+                if parts:
+                    data['technical_analysis'] = '；'.join(parts)
+
+            # volume_analysis
+            if not data.get('volume_analysis') and va:
+                vol_ratio = va.get('volume_ratio')
+                vol_status = va.get('volume_status', '')
+                turnover = va.get('turnover_rate')
+                vol_meaning = va.get('volume_meaning', '')
+                parts = []
+                if vol_ratio is not None:
+                    parts.append(f"量比：{vol_ratio}")
+                if vol_status:
+                    parts.append(f"量能状态：{vol_status}")
+                if turnover:
+                    parts.append(f"换手率：{turnover}%")
+                if vol_meaning:
+                    parts.append(vol_meaning)
+                if parts:
+                    data['volume_analysis'] = '；'.join(parts)
+
         return data
 
     @staticmethod

@@ -1,7 +1,39 @@
-__pycache__/
-*.pyc
-.git/
-data/*.db
-*.db
-data/
+# Environment and secrets
 .env
+*.env.local
+secrets.json
+
+# Logs
+logs/
+*.log
+
+# Data
+data/*.db
+data/*.db-journal
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Reports (generated)
+reports/*.md
+
+# Temporary
+tmp/
+temp/
+*.tmp

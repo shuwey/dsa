@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class SkillAgent(BaseAgent):
     """Agent that evaluates a single trading skill for a stock."""
 
-    max_steps = 4
+    max_steps = 20
 
     def __init__(self, skill_id: Optional[str] = None, strategy_id: Optional[str] = None, **kwargs):
         super().__init__(**kwargs)

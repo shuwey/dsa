@@ -1913,6 +1913,78 @@ class GeminiAnalyzer:
                 # 提取 dashboard 数据
                 dashboard = data.get('dashboard', None)
 
+                # ═══════════════════════════════════════════════
+                # 【优化修复】当 LLM 未返回顶层 ma_analysis / technical_analysis / volume_analysis 时，
+                # 从 dashboard 中提取并回填（确保 analysis_history 中这些字段永不为空）
+                # ═══════════════════════════════════════════════
+                _ma_analysis = data.get('ma_analysis', '')
+                _technical_analysis = data.get('technical_analysis', '')
+                _volume_analysis = data.get('volume_analysis', '')
+
+                if dashboard:
+                    ts = dashboard.get('trend_status', {}) or {}
+                    pp = dashboard.get('price_position', {}) or {}
+                    va = dashboard.get('volume_analysis', {}) or {}
+                    chip = dashboard.get('chip_structure', {}) or {}
+
+                    # ma_analysis 回填：从 dashboard.trend_status + price_position 提取
+                    if not _ma_analysis and (ts or pp):
+                        ma5 = pp.get('ma5')
+                        ma10 = pp.get('ma10')
+                        ma20 = pp.get('ma20')
+                        ma_align = ts.get('ma_alignment', '未知')
+                        bias = pp.get('bias_ma5')
+                        status = ts.get('bias_status', '')
+                        ma_parts = []
+                        if ma5 and ma10 and ma20:
+                            ma_parts.append(f"MA5={ma5:.2f}，MA10={ma10:.2f}，MA20={ma20:.2f}")
+                        if ma_align:
+                            ma_parts.append(f"均线排列：{ma_align}")
+                        if bias is not None:
+                            ma_parts.append(f"MA5乖离率：{bias:+.2f}%")
+                        if status:
+                            ma_parts.append(f"价格位置：{status}")
+                        if ma_parts:
+                            _ma_analysis = '；'.join(ma_parts)
+
+                    # technical_analysis 回填：从 dashboard 全量数据提取
+                    if not _technical_analysis and (ts or pp):
+                        trend_score = ts.get('trend_score', 'N/A')
+                        is_bullish = ts.get('is_bullish')
+                        support = pp.get('support_level')
+                        resistance = pp.get('resistance_level')
+                        tech_parts = []
+                        if trend_score != 'N/A':
+                            tech_parts.append(f"趋势评分：{trend_score}/100")
+                        if is_bullish is not None:
+                            tech_parts.append(f"趋势方向：{'多头' if is_bullish else '空头'}")
+                        if support:
+                            tech_parts.append(f"支撑位：{support}")
+                        if resistance:
+                            tech_parts.append(f"压力位：{resistance}")
+                        if ma_parts and _ma_analysis:
+                            tech_parts.append(f"均线系统：{_ma_analysis}")
+                        if tech_parts:
+                            _technical_analysis = '；'.join(tech_parts)
+
+                    # volume_analysis 回填：从 dashboard.volume_analysis 提取
+                    if not _volume_analysis and va:
+                        vol_ratio = va.get('volume_ratio')
+                        vol_status = va.get('volume_status', '')
+                        turnover = va.get('turnover_rate')
+                        vol_meaning = va.get('volume_meaning', '')
+                        vol_parts = []
+                        if vol_ratio is not None:
+                            vol_parts.append(f"量比：{vol_ratio}")
+                        if vol_status:
+                            vol_parts.append(f"量能状态：{vol_status}")
+                        if turnover:
+                            vol_parts.append(f"换手率：{turnover}%")
+                        if vol_meaning:
+                            vol_parts.append(vol_meaning)
+                        if vol_parts:
+                            _volume_analysis = '；'.join(vol_parts)
+
                 # 优先使用 AI 返回的股票名称（如果原名称无效或包含代码）
                 ai_stock_name = data.get('stock_name')
                 if ai_stock_name and (name.startswith('股票') or name == code or 'Unknown' in name):
@@ -1924,6 +1996,7 @@ class GeminiAnalyzer:
                 if not decision_type:
                     op = data.get('operation_advice', 'Hold' if report_language == "en" else '持有')
                     decision_type = infer_decision_type_from_advice(op, default='hold')
+
                 
                 return AnalysisResult(
                     code=code,
@@ -1944,10 +2017,10 @@ class GeminiAnalyzer:
                     trend_analysis=data.get('trend_analysis', ''),
                     short_term_outlook=data.get('short_term_outlook', ''),
                     medium_term_outlook=data.get('medium_term_outlook', ''),
-                    # 技术面
-                    technical_analysis=data.get('technical_analysis', ''),
-                    ma_analysis=data.get('ma_analysis', ''),
-                    volume_analysis=data.get('volume_analysis', ''),
+                    # 技术面（优先使用 LLM 返回值，若为空则用 dashboard 派生值）
+                    technical_analysis=_technical_analysis if _technical_analysis else data.get('technical_analysis', ''),
+                    ma_analysis=_ma_analysis if _ma_analysis else data.get('ma_analysis', ''),
+                    volume_analysis=_volume_analysis if _volume_analysis else data.get('volume_analysis', ''),
                     pattern_analysis=data.get('pattern_analysis', ''),
                     # 基本面
                     fundamental_analysis=data.get('fundamental_analysis', ''),
